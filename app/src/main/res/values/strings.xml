@@ -1,3 +1,3 @@
 <resources>
-    <string name="guard_desc">MAAR Shield guard: stops MAAR Shield from being uninstalled, force-stopped or switched off while protection is on.</string>
+    <string name="guard_desc">MAAR Shield guard: while protection is on, closes companion AI apps, adult games and their install pages, and stops MAAR Shield from being uninstalled or switched off. Screen text is checked on your device only.</string>
 </resources>

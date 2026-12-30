@@ -15,7 +15,11 @@ object DnsFilter {
         "onlyfans.com", "fansly.com", "rule34.xxx", "e-hentai.org", "nhentai.net", "hanime.tv",
         "motherless.com", "thumbzilla.com", "beeg.com", "tnaflix.com", "xtube.com", "fapello.com",
         "erome.com", "myfreecams.com", "camsoda.com", "naughtyamerica.com", "realitykings.com",
-        "adultfriendfinder.com", "ashleymadison.com", "pornpics.com", "sex.com", "4chan.org/b"
+        "adultfriendfinder.com",
+        // companion AI and adult game sites
+        "character.ai", "replika.com", "replika.ai", "chai-research.com", "crushon.ai", "janitorai.com",
+        "spicychat.ai", "candy.ai", "kindroid.ai", "nomi.ai", "polybuzz.ai", "talkie-ai.com", "joyland.ai",
+        "dreamgf.ai", "myanima.ai", "nutaku.net", "f95zone.to", "ashleymadison.com", "pornpics.com", "sex.com", "4chan.org/b"
     )
 
     private val keywords = listOf(

@@ -38,7 +38,7 @@ class MainActivity : Activity() {
             setPadding(0, 16, 0, 16)
         }
         root.addView(tv("MAAR Shield", 30f, 0xFFFFFFFF.toInt()))
-        root.addView(tv("Blocks pornography and 18+ websites on this device.", 15f, 0xFFB0B0C8.toInt()))
+        root.addView(tv("Blocks pornography, 18+ websites, companion AI apps and adult games on this device.", 15f, 0xFFB0B0C8.toInt()))
         status = tv("", 22f, 0xFF4ADE80.toInt()).also { root.addView(it) }
         onBtn = Button(this).apply { text = "Turn ON"; setOnClickListener { confirmOn() } }
         offBtn = Button(this).apply { text = "Turn OFF"; setOnClickListener { showUnlock() } }
@@ -68,7 +68,7 @@ class MainActivity : Activity() {
     private fun confirmOn() {
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Read before turning on")
-            .setMessage("Be careful: as soon as you turn this on, it blocks every single 18+ / pornographic website.\n\n" +
+            .setMessage("Be careful: as soon as you turn this on, it blocks 18+ / pornographic websites, companion AI apps and adult games.\n\n" +
                 "To turn it off you must contact $phoneDisplay on WhatsApp and you will need all 5 passwords.\n\n" +
                 "While it is on, no other VPN can be connected.")
             .setNegativeButton("Cancel", null)
