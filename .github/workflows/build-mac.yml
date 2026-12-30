@@ -1,0 +1,42 @@
+name: Build macOS DMG
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mac/**"
+      - ".github/workflows/build-mac.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make app executable
+        run: chmod +x "mac/MAARShield.app/Contents/MacOS/MAARShield"
+
+      - name: Ad-hoc code sign (reduces Gatekeeper friction)
+        run: codesign --force --deep --sign - "mac/MAARShield.app"
+
+      - name: Build DMG
+        run: |
+          mkdir -p dmgroot
+          cp -R "mac/MAARShield.app" dmgroot/
+          ln -s /Applications dmgroot/Applications
+          hdiutil create -volname "MAAR Shield" -srcfolder dmgroot -ov -format UDZO dist/MAARShield.dmg || \
+          (mkdir -p dist && hdiutil create -volname "MAAR Shield" -srcfolder dmgroot -ov -format UDZO dist/MAARShield.dmg)
+
+      - name: Commit DMG into repo
+        run: |
+          mkdir -p dmg
+          cp dist/MAARShield.dmg dmg/MAARShield.dmg
+          cp mac/README-Mac.txt dmg/README-Mac.txt
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add dmg
+          git diff --cached --quiet || (git commit -m "Update macOS DMG [skip ci]" && git push origin HEAD:main)
+
+      - uses: actions/upload-artifact@v4
+        with: { name: MAARShield-mac, path: dist/ }
