@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
@@ -68,7 +69,7 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle("Read before turning on")
             .setMessage("Be careful: as soon as you turn this on, it blocks every single 18+ / pornographic website.\n\n" +
-                "To turn it off you must contact $phoneDisplay on WhatsApp and you will need 5 different one-time passwords, given one by one.\n\n" +
+                "To turn it off you must contact $phoneDisplay on WhatsApp and you will need all 5 passwords.\n\n" +
                 "While it is on, no other VPN can be connected.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("I understand, turn ON") { _, _ ->
@@ -109,29 +110,25 @@ class MainActivity : Activity() {
     }
 
     private fun showUnlock() {
-        val stage = Unlock.stage(this)
-        if (Unlock.complete(this)) { stopShield(); return }
-        val box = EditText(this).apply {
-            hint = "Password ${stage + 1} of ${Unlock.TOTAL}"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF888888.toInt())
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 0, 48, 0) }
+        val boxes = (1..Unlock.TOTAL).map { n ->
+            EditText(this).apply {
+                hint = "Password $n"
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF888888.toInt())
+            }.also { list.addView(it) }
         }
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Turn off: step ${stage + 1} of ${Unlock.TOTAL}")
-            .setMessage("To turn this off, message $phoneDisplay on WhatsApp. " +
-                "You will be given 5 one-time passwords, one at a time.")
-            .setView(box)
+            .setTitle("Turn off: enter all 5 passwords")
+            .setMessage("To get them, message $phoneDisplay on WhatsApp.")
+            .setView(ScrollView(this).apply { addView(list) })
             .setNeutralButton("Open WhatsApp") { _, _ ->
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(waLink)))
             }
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Submit") { _, _ ->
-                if (Unlock.submit(this, box.text.toString())) {
-                    if (Unlock.complete(this)) stopShield()
-                    else { Toast.makeText(this, "Correct. Next password needed.", Toast.LENGTH_SHORT).show(); showUnlock() }
-                } else {
-                    Toast.makeText(this, "Wrong password", Toast.LENGTH_SHORT).show(); showUnlock()
-                }
+                if (Unlock.check(boxes.map { it.text.toString() })) stopShield()
+                else { Toast.makeText(this, "All 5 passwords must be correct", Toast.LENGTH_SHORT).show(); showUnlock() }
             }.show()
     }
 

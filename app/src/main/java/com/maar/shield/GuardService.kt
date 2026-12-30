@@ -12,16 +12,20 @@ class GuardService : AccessibilityService() {
         if (e == null || !Unlock.enabled(this)) return
         val p = e.packageName?.toString() ?: return
         if (p == packageName || watched.none { p.contains(it) }) return
-        if (System.currentTimeMillis() < Unlock.graceUntil(this)) return
         val root = rootInActiveWindow ?: return
-        if (hasName(root, 0)) performGlobalAction(GLOBAL_ACTION_HOME)
+        if (!has(root, "MAAR Shield", 0)) return
+        // "Lock it down" grace only opens VPN screens, never uninstall / admin / guard screens
+        val vpnOnly = System.currentTimeMillis() < Unlock.graceUntil(this) && has(root, "VPN", 0) &&
+            !p.contains("packageinstaller") &&
+            listOf("uninstall", "deactivate", "force stop", "device admin", "guard").none { has(root, it, 0) }
+        if (!vpnOnly) performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
-    private fun hasName(n: AccessibilityNodeInfo?, depth: Int): Boolean {
+    private fun has(n: AccessibilityNodeInfo?, word: String, depth: Int): Boolean {
         if (n == null || depth > 30) return false
         val t = n.text?.toString()
-        if (t != null && t.contains("MAAR Shield", ignoreCase = true)) return true
-        for (i in 0 until n.childCount) if (hasName(n.getChild(i), depth + 1)) return true
+        if (t != null && t.contains(word, ignoreCase = true)) return true
+        for (i in 0 until n.childCount) if (has(n.getChild(i), word, depth + 1)) return true
         return false
     }
 

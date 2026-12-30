@@ -3,9 +3,8 @@ package com.maar.shield
 import android.content.Context
 import java.security.MessageDigest
 
-/** 5 one-time unlock passwords, stored only as salted SHA-256 hashes. Entered in order. */
+/** 5 unlock passwords, stored only as salted SHA-256 hashes. All needed every time. */
 object Unlock {
-    const val SET_ID = 1               // bump when shipping a new set of passwords
     private const val SALT = "maar-shield-v1"
     private val HASHES = listOf(
         "f3ba1c3a9c6e449dff30488dd2cf4b9a4101217f8f9d93e76f60778e98845ff1",
@@ -22,21 +21,9 @@ object Unlock {
         MessageDigest.getInstance("SHA-256").digest((SALT + s.trim().uppercase()).toByteArray())
             .joinToString("") { "%02x".format(it) }
 
-    fun stage(c: Context): Int {
-        val p = prefs(c)
-        if (p.getInt("set_id", 0) != SET_ID) { p.edit().putInt("set_id", SET_ID).putInt("stage", 0).apply() }
-        return p.getInt("stage", 0)
-    }
+    /** true only if all 5 are correct, each in its own box; needed every time */
+    fun check(inputs: List<String>) = inputs.map { hash(it) } == HASHES
 
-    /** true if the password was correct (and is now consumed) */
-    fun submit(c: Context, input: String): Boolean {
-        val s = stage(c)
-        if (s >= TOTAL) return false
-        if (hash(input) == HASHES[s]) { prefs(c).edit().putInt("stage", s + 1).apply(); return true }
-        return false
-    }
-
-    fun complete(c: Context) = stage(c) >= TOTAL
     fun enabled(c: Context) = prefs(c).getBoolean("enabled", false)
     fun setEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("enabled", v).apply()
     fun graceUntil(c: Context) = prefs(c).getLong("grace", 0L)
