@@ -38,7 +38,7 @@ install_guard() {
 networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' | while read -r s; do
   [ "$(networksetup -getdnsservers "$s" | tr '\n' ' ')" = "1.1.1.3 1.0.0.3 " ] || networksetup -setdnsservers "$s" 1.1.1.3 1.0.0.3
 done
-if ! grep -q "planet-vpn.en.softonic.com" /etc/hosts; then
+if ! grep -q "0.0.0.0 old.reddit.com" /etc/hosts; then
   sed -i '' '/# MAARShield begin/,/# MAARShield end/d' /etc/hosts
   {
     echo ""
@@ -49,6 +49,10 @@ if ! grep -q "planet-vpn.en.softonic.com" /etc/hosts; then
       echo "0.0.0.0 $d"; echo "0.0.0.0 www.$d"
     done
     echo "0.0.0.0 planet-vpn.en.softonic.com"
+    for d in reddit.com www.reddit.com old.reddit.com new.reddit.com sh.reddit.com redd.it i.redd.it v.redd.it \
+      tiktok.com www.tiktok.com m.tiktok.com vm.tiktok.com vt.tiktok.com; do
+      echo "0.0.0.0 $d"
+    done
     echo "# MAARShield end"
   } >> /etc/hosts
   dscacheutil -flushcache
@@ -60,6 +64,7 @@ GUARD
   # Runs as the logged-in user: any browser tab with "vpn" in its address is blanked
   cat > "$t/tabs.sh" <<'TABS'
 #!/bin/bash
+# MAARShield tabs v1.3: VPN links, short videos and Reddit
 while true; do
   for app in "Safari" "Google Chrome" "Microsoft Edge" "Brave Browser"; do
     pgrep -xq "$app" || continue
@@ -68,7 +73,10 @@ tell application "$app"
   repeat with w in windows
     repeat with t in tabs of w
       try
-        if (URL of t as text) contains "vpn" then set URL of t to "about:blank"
+        set u to URL of t as text
+        repeat with bad in {"vpn", "youtube.com/shorts", "instagram.com/reel", "facebook.com/reel", "fb.watch/", "snapchat.com/spotlight", "tiktok.com", "reddit.com", "redd.it/"}
+          if u contains (bad as text) then set URL of t to "about:blank"
+        end repeat
       end try
     end repeat
   end repeat
@@ -138,7 +146,7 @@ REMOVE
 }
 
 turn_on() {
-  dialog "As soon as this is on, it sets this Mac's DNS to a filtered resolver that blocks pornography and 18+ sites, blocks VPN websites and closes VPN apps.\\n\\nTo turn it off you'll need all 5 passwords from $PHONE_DISPLAY on WhatsApp.\\n\\nNote: this only covers apps using the system DNS. A browser or app with its own private DNS or VPN can still bypass it — see the README for options that close that gap." "\"Cancel\", \"I understand, turn ON\"" "I understand, turn ON"
+  dialog "As soon as this is on, it sets this Mac's DNS to a filtered resolver that blocks pornography and 18+ sites, blocks VPN websites, short videos and Reddit, and closes VPN apps.\\n\\nTo turn it off you'll need all 5 passwords from $PHONE_DISPLAY on WhatsApp.\\n\\nNote: this only covers apps using the system DNS. A browser or app with its own private DNS or VPN can still bypass it — see the README for options that close that gap." "\"Cancel\", \"I understand, turn ON\"" "I understand, turn ON"
   install_guard || return 1
   echo on > "$FLAG"
   note "Protection is ON."
@@ -163,7 +171,7 @@ turn_off() {
 [ "$1" = "--reassert" ] && exit 0
 
 # protection was turned on by the older version: move it to the new background job
-if [ -f "$FLAG" ] && { [ ! -f "$DAEMON" ] || [ ! -f "$TABS_PLIST" ]; }; then install_guard; fi
+if [ -f "$FLAG" ] && { [ ! -f "$DAEMON" ] || [ ! -f "$TABS_PLIST" ] || ! grep -q "tabs v1.3" "$ROOT_DIR/tabs.sh"; }; then install_guard; fi
 
 if [ -f "$FLAG" ]; then
   choice=$(dialog "Protection is ON." "\"Open WhatsApp\", \"Turn OFF\"" "Turn OFF" 2>/dev/null || true)
