@@ -16,6 +16,10 @@ object DnsFilter {
         "motherless.com", "thumbzilla.com", "beeg.com", "tnaflix.com", "xtube.com", "fapello.com",
         "erome.com", "myfreecams.com", "camsoda.com", "naughtyamerica.com", "realitykings.com",
         "adultfriendfinder.com",
+        // VPN providers
+        "planetvpn.com", "freevpnplanet.com", "nordvpn.com", "expressvpn.com", "protonvpn.com", "surfshark.com",
+        "windscribe.com", "tunnelbear.com", "psiphon.ca", "mullvad.net", "hotspotshield.com", "cyberghostvpn.com",
+        "privateinternetaccess.com", "urban-vpn.com", "cloudflareclient.com", "torproject.org",
         // companion AI and adult game sites
         "character.ai", "replika.com", "replika.ai", "chai-research.com", "crushon.ai", "janitorai.com",
         "spicychat.ai", "candy.ai", "kindroid.ai", "nomi.ai", "polybuzz.ai", "talkie-ai.com", "joyland.ai",
@@ -25,7 +29,7 @@ object DnsFilter {
     private val keywords = listOf(
         "porn", "xxx", "hentai", "xvideos", "xnxx", "xhamster", "nsfw", "camgirl", "sexcam",
         "livesex", "sexchat", "sextube", "freesex", "erotic", "escort", "nudes", "pussy",
-        "fuck", "milf", "blowjob", "hotwife", "camwhore", "adultvideo", "rule34"
+        "fuck", "milf", "blowjob", "hotwife", "camwhore", "adultvideo", "rule34", "vpn"
     )
 
     fun isBlocked(name: String): Boolean {

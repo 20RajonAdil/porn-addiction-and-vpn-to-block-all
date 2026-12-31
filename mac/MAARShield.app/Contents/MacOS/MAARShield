@@ -23,45 +23,80 @@ HASHES=(
 dialog() { osascript -e "display dialog \"$1\" with title \"MAAR Shield\" buttons {$2} default button \"${3:-OK}\" $4"; }
 note() { osascript -e "display dialog \"$1\" with title \"MAAR Shield\" buttons {\"OK\"} default button \"OK\""; }
 
-wifi_service() {
-  networksetup -listallnetworkservices | grep -i -m1 "Wi-Fi" || echo "Wi-Fi"
-}
+DAEMON="/Library/LaunchDaemons/$AGENT_LABEL.plist"
+ROOT_DIR="/Library/Application Support/MAARShield"
 
-apply_dns() {
-  local svc; svc="$(wifi_service)"
-  osascript -e "do shell script \"networksetup -setdnsservers '$svc' 1.1.1.3 1.0.0.3\" with administrator privileges with prompt \"MAAR Shield needs permission to set filtered DNS.\""
-}
+# Runs one script as administrator (one password prompt)
+as_admin() { osascript -e "do shell script \"/bin/bash '$1'\" with administrator privileges with prompt \"MAAR Shield needs your Mac password.\""; }
 
-clear_dns() {
-  local svc; svc="$(wifi_service)"
-  osascript -e "do shell script \"networksetup -setdnsservers '$svc' empty\" with administrator privileges with prompt \"MAAR Shield needs permission to remove filtered DNS.\""
-}
-
+# A root background job does the re-checking, so there are no repeated password prompts
 install_guard() {
-  cat > "$AGENT_PLIST" <<PLIST
+  local t; t="$(mktemp -d)"
+  cat > "$t/guard.sh" <<'GUARD'
+#!/bin/bash
+networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' | while read -r s; do
+  [ "$(networksetup -getdnsservers "$s" | tr '\n' ' ')" = "1.1.1.3 1.0.0.3 " ] || networksetup -setdnsservers "$s" 1.1.1.3 1.0.0.3
+done
+if ! grep -q "# MAARShield begin" /etc/hosts; then
+  {
+    echo ""
+    echo "# MAARShield begin"
+    for d in planetvpn.com freevpnplanet.com nordvpn.com expressvpn.com protonvpn.com surfshark.com windscribe.com \
+      tunnelbear.com psiphon.ca mullvad.net hotspotshield.com cyberghostvpn.com privateinternetaccess.com \
+      urban-vpn.com torproject.org; do
+      echo "0.0.0.0 $d"; echo "0.0.0.0 www.$d"
+    done
+    echo "# MAARShield end"
+  } >> /etc/hosts
+  dscacheutil -flushcache
+fi
+# close VPN apps
+ps -axo pid=,comm= | grep -iE '/Applications/[^/]*(vpn|psiphon|windscribe|tunnelbear|surfshark|mullvad|cloudflare warp|tor browser)[^/]*\.app/' | while read -r pid _; do kill "$pid"; done
+exit 0
+GUARD
+  cat > "$t/daemon.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$AGENT_LABEL</string>
-  <key>ProgramArguments</key><array>
-    <string>$0</string><string>--reassert</string>
-  </array>
-  <key>StartInterval</key><integer>60</integer>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$ROOT_DIR/guard.sh</string></array>
+  <key>StartInterval</key><integer>10</integer>
   <key>RunAtLoad</key><true/>
 </dict></plist>
 PLIST
+  cat > "$t/install.sh" <<INSTALL
+set -e
+mkdir -p "$ROOT_DIR"
+cp "$t/guard.sh" "$ROOT_DIR/guard.sh"
+cp "$t/daemon.plist" "$DAEMON"
+chown -R root:wheel "$ROOT_DIR" "$DAEMON"
+chmod 755 "$ROOT_DIR/guard.sh"
+chmod 644 "$DAEMON"
+launchctl unload "$DAEMON" 2>/dev/null || true
+launchctl load -w "$DAEMON"
+INSTALL
+  # remove the old per-user job that kept asking for the password
   launchctl unload "$AGENT_PLIST" 2>/dev/null || true
-  launchctl load "$AGENT_PLIST"
+  rm -f "$AGENT_PLIST"
+  as_admin "$t/install.sh"
 }
 
 remove_guard() {
+  local t; t="$(mktemp -d)"
+  cat > "$t/remove.sh" <<REMOVE
+launchctl unload -w "$DAEMON" 2>/dev/null || true
+rm -rf "$DAEMON" "$ROOT_DIR"
+sed -i '' '/# MAARShield begin/,/# MAARShield end/d' /etc/hosts
+networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' | while read -r s; do networksetup -setdnsservers "\$s" empty; done
+dscacheutil -flushcache
+REMOVE
   launchctl unload "$AGENT_PLIST" 2>/dev/null || true
   rm -f "$AGENT_PLIST"
+  as_admin "$t/remove.sh"
 }
 
 turn_on() {
-  dialog "As soon as this is on, it sets this Mac's DNS to a filtered resolver that blocks pornography and 18+ sites on this network connection.\\n\\nTo turn it off you'll need all 5 passwords from $PHONE_DISPLAY on WhatsApp.\\n\\nNote: this only covers apps using the system DNS. A browser or app with its own private DNS or VPN can still bypass it — see the README for options that close that gap." "\"Cancel\", \"I understand, turn ON\"" "I understand, turn ON"
-  apply_dns
+  dialog "As soon as this is on, it sets this Mac's DNS to a filtered resolver that blocks pornography and 18+ sites, blocks VPN websites and closes VPN apps.\\n\\nTo turn it off you'll need all 5 passwords from $PHONE_DISPLAY on WhatsApp.\\n\\nNote: this only covers apps using the system DNS. A browser or app with its own private DNS or VPN can still bypass it — see the README for options that close that gap." "\"Cancel\", \"I understand, turn ON\"" "I understand, turn ON"
   install_guard
   echo on > "$FLAG"
   note "Protection is ON."
@@ -78,17 +113,15 @@ turn_off() {
     [ "$h" = "${HASHES[$i]}" ] || { note "That wasn't all 5 correct passwords."; return; }
   done
   remove_guard
-  clear_dns
   rm -f "$FLAG"
   note "Protection turned off."
 }
 
-case "$1" in
-  --reassert)
-    [ -f "$FLAG" ] && apply_dns
-    exit 0
-    ;;
-esac
+# the old 60-second job calls this: do nothing
+[ "$1" = "--reassert" ] && exit 0
+
+# protection was turned on by the older version: move it to the new background job
+if [ -f "$FLAG" ] && [ ! -f "$DAEMON" ]; then install_guard; fi
 
 if [ -f "$FLAG" ]; then
   choice=$(dialog "Protection is ON." "\"Open WhatsApp\", \"Turn OFF\"" "Turn OFF" 2>/dev/null || true)

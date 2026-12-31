@@ -25,6 +25,14 @@ object ContentRules {
     // Age rating descriptors: only trusted on store pages
     private val storeOnly = listOf("sexual content", "nudity")
 
+    // VPN and proxy apps whose names may not say "VPN"
+    private val vpnWords = listOf(
+        "vpn", "psiphon", "windscribe", "tunnelbear", "surfshark", "mullvad", "hotspot shield", "orbot",
+        "tor browser", "1.1.1.1", "cloudflare warp", "cloudflare one"
+    )
+
+    fun vpn(text: String): Boolean = vpnWords.any { text.lowercase().contains(it) }
+
     private val separators = Regex(":| - | – | — |\\|")
 
     fun blockedName(text: String): Boolean {
