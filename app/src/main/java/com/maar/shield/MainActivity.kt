@@ -6,6 +6,12 @@ import android.content.ComponentName
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.view.View
 import android.net.VpnService
 import android.os.Bundle
 import android.provider.Settings
@@ -19,35 +25,90 @@ import android.widget.TextView
 import android.widget.Toast
 
 class MainActivity : Activity() {
+    private val BG = 0xFF0F1115.toInt()
+    private val CARD = 0xFF1B1F27.toInt()
+    private val MUTED = 0xFF9AA0AE.toInt()
     private val phoneDisplay = "+44 7440 445929"
     private val waLink = "https://wa.me/447440445929"
     private lateinit var status: TextView
-    private lateinit var onBtn: Button
-    private lateinit var offBtn: Button
+    private lateinit var hint: TextView
+    private lateinit var hero: LinearLayout
+    private lateinit var orb: TextView
     private lateinit var lockBtn: Button
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun shape(vararg colors: Int, radius: Int = 24) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR, if (colors.size == 1) intArrayOf(colors[0], colors[0]) else colors
+    ).apply { cornerRadius = dp(radius).toFloat() }
+
+    private fun label(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
+        text = t; textSize = size; setTextColor(color)
+        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+
+    private fun LinearLayout.add(v: View, top: Int = 0, w: Int = -1, h: Int = -2) =
+        addView(v, LinearLayout.LayoutParams(w, h).apply { topMargin = dp(top) })
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        window.statusBarColor = BG
+        window.navigationBarColor = BG
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(24), dp(20), dp(32))
+        }
+        root.add(label("MAAR Shield", 20f, Color.WHITE, true))
+
+        hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(56, 140, 56, 56)
-            setBackgroundColor(0xFF0F0F1A.toInt())
+            setPadding(dp(24), dp(36), dp(24), dp(28))
         }
-        fun tv(t: String, size: Float, color: Int) = TextView(this).apply {
-            text = t; textSize = size; setTextColor(color); gravity = Gravity.CENTER
-            setPadding(0, 16, 0, 16)
+        orb = label("\u23FB", 56f, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { if (Unlock.enabled(this@MainActivity)) showUnlock { stopShield() } else confirmOn() }
         }
-        root.addView(tv("MAAR Shield", 30f, 0xFFFFFFFF.toInt()))
-        root.addView(tv("Blocks pornography, 18+ websites, companion AI apps and adult games on this device.", 15f, 0xFFB0B0C8.toInt()))
-        status = tv("", 22f, 0xFF4ADE80.toInt()).also { root.addView(it) }
-        onBtn = Button(this).apply { text = "Turn ON"; setOnClickListener { confirmOn() } }
-        offBtn = Button(this).apply { text = "Turn OFF"; setOnClickListener { showUnlock { stopShield() } } }
-        lockBtn = Button(this).apply { setOnClickListener { onLockClick() } }
-        root.addView(onBtn); root.addView(offBtn); root.addView(lockBtn)
-        root.addView(tv("Tip: in VPN settings tap the gear next to MAAR Shield and enable " +
-            "\"Always-on VPN\" and \"Block connections without VPN\".", 13f, 0xFF8888A8.toInt()))
-        setContentView(root)
+        hero.add(orb, 0, dp(148), dp(148))
+        status = label("", 28f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+        hero.add(status, 24)
+        hint = label("", 15f, 0xDDFFFFFF.toInt()).apply { gravity = Gravity.CENTER }
+        hero.add(hint, 8)
+        root.add(hero, 20)
+
+        lockBtn = Button(this).apply {
+            isAllCaps = false; textSize = 16f; setTextColor(Color.WHITE)
+            stateListAnimator = null
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            setOnClickListener { onLockClick() }
+        }
+        root.add(lockBtn, 16)
+        root.add(label("In VPN settings, tap the gear next to MAAR Shield and turn on \"Always-on VPN\" and \"Block connections without VPN\".", 13f, MUTED), 10)
+
+        root.add(label("While protection is on", 18f, Color.WHITE, true), 32)
+        listOf(
+            "Adult websites" to "Pornography and 18+ sites are blocked",
+            "Other VPNs" to "VPN apps, searches and sites are blocked",
+            "Apps and games" to "Companion AI apps and adult games are closed",
+            "Removal" to "Turning off needs all 5 passwords"
+        ).forEach { (title, detail) ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = shape(CARD, radius = 16)
+                setPadding(dp(18), dp(14), dp(18), dp(14))
+            }
+            card.add(label(title, 16f, Color.WHITE, true))
+            card.add(label(detail, 13f, MUTED), 4)
+            root.add(card, 10)
+        }
+
+        setContentView(ScrollView(this).apply {
+            setBackgroundColor(BG)
+            fitsSystemWindows = true
+            addView(root)
+        })
     }
 
     override fun onResume() {
@@ -61,7 +122,7 @@ class MainActivity : Activity() {
 
     private fun onLockClick() {
         if (!Unlock.enabled(this)) {
-            Toast.makeText(this, "Tap Turn ON first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Turn protection on first", Toast.LENGTH_SHORT).show()
         } else if (BlockerVpnService.locked()) {
             showUnlock {
                 Unlock.grantUnlock(this, 90_000)
@@ -77,10 +138,16 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val on = Unlock.enabled(this)
-        status.text = if (on) "Protection is ON" else "Protection is OFF"
-        status.setTextColor(if (on) 0xFF4ADE80.toInt() else 0xFFF87171.toInt())
-        onBtn.isEnabled = !on
-        offBtn.isEnabled = on
+        status.text = if (on) "Protection is on" else "Protection is off"
+        hint.text = if (on) "To turn it off, tap the button and enter all 5 passwords."
+            else "Tap the button to protect this phone."
+        hero.background = if (on) shape(0xFF3D5AFE.toInt(), 0xFF0E9F7E.toInt(), radius = 32)
+            else shape(0xFF3A2440.toInt(), 0xFF8E2F45.toInt(), radius = 32)
+        orb.background = RippleDrawable(ColorStateList.valueOf(0x55FFFFFF),
+            shape(0x26FFFFFF, radius = 74).apply { setStroke(dp(if (on) 8 else 2), 0x66FFFFFF) }, null)
+        orb.contentDescription = if (on) "Turn protection off" else "Turn protection on"
+        lockBtn.background = RippleDrawable(ColorStateList.valueOf(0x55FFFFFF),
+            shape(if (BlockerVpnService.locked()) 0xFF14533F.toInt() else 0xFF3D5AFE.toInt(), radius = 30), null)
         lockBtn.text = when {
             BlockerVpnService.locked() -> "Lock it down: ON ✓"
             BlockerVpnService.alwaysOn() -> "Lock it down: also turn on Block connections"
@@ -104,7 +171,7 @@ class MainActivity : Activity() {
                     return@setPositiveButton
                 }
                 if (!guardOn()) {
-                    Toast.makeText(this, "Step 2: enable \"MAAR Shield guard\" under Installed apps, then come back and tap Turn ON again", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Step 2: enable \"MAAR Shield guard\" under Installed apps, then come back and tap the power button again", Toast.LENGTH_LONG).show()
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     return@setPositiveButton
                 }
