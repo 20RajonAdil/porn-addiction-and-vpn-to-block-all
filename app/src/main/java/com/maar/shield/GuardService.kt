@@ -42,11 +42,6 @@ class GuardService : AccessibilityService() {
             texts.any { ContentRules.blockedStoreText(it) || ContentRules.vpn(it) }
     }
 
-    private val searchApps = setOf(
-        "com.android.chrome", "com.sec.android.app.sbrowser", "org.mozilla.firefox", "com.microsoft.emmx",
-        "com.brave.browser", "com.opera.browser", "com.opera.mini.native", "com.duckduckgo.mobile.android",
-        "com.vivaldi.browser", "com.mi.globalbrowser", "com.google.android.googlequicksearchbox"
-    )
     private var lastBack = 0L
 
     /** True if a search box or address bar holds a VPN search. Page text is ignored. */
@@ -69,8 +64,8 @@ class GuardService : AccessibilityService() {
         val p = e.packageName?.toString() ?: return
         if (p == packageName) return
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && appBlocked(p)) { bounce(); return }
-        if ((p in searchApps || p in stores) && vpnSearch(rootInActiveWindow, 0)) {
-            // Back, not Home, so the browser does not stay stuck on the search
+        if (p in stores && vpnSearch(rootInActiveWindow, 0)) {
+            // Back, not Home, so the store does not stay stuck on the search
             val now = System.currentTimeMillis()
             if (now - lastBack > 1000) {
                 lastBack = now

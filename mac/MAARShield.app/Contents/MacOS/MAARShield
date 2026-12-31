@@ -13,11 +13,11 @@ WA_LINK="https://wa.me/447440445929"
 SALT="maar-shield-v1"
 # Same 5 salted SHA-256 password hashes as the Android app (Unlock.kt) — keep these two files in sync.
 HASHES=(
-  "f3ba1c3a9c6e449dff30488dd2cf4b9a4101217f8f9d93e76f60778e98845ff1"
-  "7a8cbddee3bfb7af7cd6996f1c4cf5e3444e95e66f91596877eae6df38b5c76a"
-  "85411105b7ea7c456e75c659bf6e19f3c244b4ecc85ec1e4d28d400485a228a2"
-  "64589ff71379a15b922bd305200b39ee263f84595d1731b62efaac6efaa23818"
-  "bc11620f86d9579c19e1898713cf61d349d12b35a938cbbb7e013334b18701ce"
+  "a8174f989ab7c93a21e151b90df19a759da07ec2377ab021a193112451a47b32"
+  "6715181ceabbf8e9800b1eb1bade7a13769b68855855aa30a5961f213fef3560"
+  "a18e593406888e20e0cdb8034e0175d2bb1ef500add8d3b52ca6165cebac3785"
+  "efe7ef6f1468a68b8c744473c58a34e5af59aa5e861074cdfdeaddc7a902d65e"
+  "d8d1f9c5b3e0b64e644a99e4a079bc6de9159f7df772f44a21ce02a748535c75"
 )
 
 dialog() { osascript -e "display dialog \"$1\" with title \"MAAR Shield\" buttons {$2} default button \"${3:-OK}\" $4"; }

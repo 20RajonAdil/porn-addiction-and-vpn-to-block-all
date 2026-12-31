@@ -7,11 +7,11 @@ import java.security.MessageDigest
 object Unlock {
     private const val SALT = "maar-shield-v1"
     private val HASHES = listOf(
-        "c1b8a1fa784ceaf1ee4d999265a600c474750c36ffd70ddb5caebbce6abcbbb9",
-        "f73ce284518c33b991cefefc0be1bf85bee239191d70863d3f5238127d3b8d56",
-        "d927ba07020d240ecaa517f2273c86acb4672c965ebbcacfb0bcb3157e1937af",
-        "926b089a63e4aa4956b0d7b58b04154b38d763afa997a09fb6527bce1e49a106",
-        "ed3af4880966bba288ab2159be69d88b9dd601d81b3bc652057fe5b7060d6edd"
+        "a8174f989ab7c93a21e151b90df19a759da07ec2377ab021a193112451a47b32",
+        "6715181ceabbf8e9800b1eb1bade7a13769b68855855aa30a5961f213fef3560",
+        "a18e593406888e20e0cdb8034e0175d2bb1ef500add8d3b52ca6165cebac3785",
+        "efe7ef6f1468a68b8c744473c58a34e5af59aa5e861074cdfdeaddc7a902d65e",
+        "d8d1f9c5b3e0b64e644a99e4a079bc6de9159f7df772f44a21ce02a748535c75"
     )
     const val TOTAL = 5
 

@@ -17,9 +17,9 @@ class BlockerVpnService : VpnService() {
 
         /** Android 10+ can report these; older versions always read false. */
         fun alwaysOn() = android.os.Build.VERSION.SDK_INT >= 29 && instance?.isAlwaysOn == true
-        /** Locked = "Always-on VPN" AND "Block connections without VPN" are both on. */
-        fun locked() = android.os.Build.VERSION.SDK_INT >= 29 &&
-            instance?.let { it.isAlwaysOn && it.isLockdownEnabled } == true
+        /** Locked = "Always-on VPN". "Block connections without VPN" must stay OFF: only DNS uses this tunnel. */
+        fun locked() = alwaysOn()
+        fun cutsInternet() = android.os.Build.VERSION.SDK_INT >= 29 && instance?.isLockdownEnabled == true
     }
 
     override fun onCreate() { super.onCreate(); instance = this }

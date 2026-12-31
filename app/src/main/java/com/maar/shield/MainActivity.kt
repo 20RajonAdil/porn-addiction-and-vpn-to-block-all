@@ -85,7 +85,7 @@ class MainActivity : Activity() {
             setOnClickListener { onLockClick() }
         }
         root.add(lockBtn, 16)
-        root.add(label("In VPN settings, tap the gear next to MAAR Shield and turn on \"Always-on VPN\" and \"Block connections without VPN\".", 13f, MUTED), 10)
+        root.add(label("In VPN settings, tap the gear next to MAAR Shield and turn on \"Always-on VPN\". Keep \"Block connections without VPN\" OFF, or the internet stops.", 13f, MUTED), 10)
 
         root.add(label("While protection is on", 18f, Color.WHITE, true), 32)
         listOf(
@@ -149,8 +149,8 @@ class MainActivity : Activity() {
         lockBtn.background = RippleDrawable(ColorStateList.valueOf(0x55FFFFFF),
             shape(if (BlockerVpnService.locked()) 0xFF14533F.toInt() else 0xFF3D5AFE.toInt(), radius = 30), null)
         lockBtn.text = when {
+            BlockerVpnService.cutsInternet() -> "No internet? Turn OFF Block connections"
             BlockerVpnService.locked() -> "Lock it down: ON ✓"
-            BlockerVpnService.alwaysOn() -> "Lock it down: also turn on Block connections"
             else -> "Lock it down: OFF (Always-on VPN)"
         }
     }
