@@ -87,7 +87,11 @@ class GuardService : AccessibilityService() {
         val root = rootInActiveWindow ?: return
         if (!has(root, "MAAR Shield", 0)) return
         // "Lock it down" grace only opens VPN screens, never uninstall / admin / guard screens
-        val vpnOnly = System.currentTimeMillis() < Unlock.graceUntil(this) && has(root, "VPN", 0) &&
+        // Setup access ends the moment both switches are on; after that only the passwords open it
+        val now = System.currentTimeMillis()
+        val allowed = now < Unlock.unlockUntil(this) ||
+            (now < Unlock.setupUntil(this) && !BlockerVpnService.locked())
+        val vpnOnly = allowed && has(root, "VPN", 0) &&
             !p.contains("packageinstaller") &&
             listOf("uninstall", "deactivate", "force stop", "device admin", "guard").none { has(root, it, 0) }
         if (!vpnOnly) performGlobalAction(GLOBAL_ACTION_HOME)

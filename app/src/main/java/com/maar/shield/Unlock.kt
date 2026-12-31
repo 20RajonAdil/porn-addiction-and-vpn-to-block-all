@@ -26,6 +26,11 @@ object Unlock {
 
     fun enabled(c: Context) = prefs(c).getBoolean("enabled", false)
     fun setEnabled(c: Context, v: Boolean) = prefs(c).edit().putBoolean("enabled", v).apply()
-    fun graceUntil(c: Context) = prefs(c).getLong("grace", 0L)
-    fun grant(c: Context, ms: Long) = prefs(c).edit().putLong("grace", System.currentTimeMillis() + ms).apply()
+    // "setup" opens VPN screens only until the lock is on; "unlock" is given only after all 5 passwords
+    fun setupUntil(c: Context) = prefs(c).getLong("grace", 0L)
+    fun unlockUntil(c: Context) = prefs(c).getLong("unlockGrace", 0L)
+    fun grantSetup(c: Context, ms: Long) = prefs(c).edit()
+        .putLong("grace", System.currentTimeMillis() + ms).putLong("unlockGrace", 0L).apply()
+    fun grantUnlock(c: Context, ms: Long) = prefs(c).edit()
+        .putLong("unlockGrace", System.currentTimeMillis() + ms).apply()
 }

@@ -24,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var onBtn: Button
     private lateinit var offBtn: Button
+    private lateinit var lockBtn: Button
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -41,21 +42,38 @@ class MainActivity : Activity() {
         root.addView(tv("Blocks pornography, 18+ websites, companion AI apps and adult games on this device.", 15f, 0xFFB0B0C8.toInt()))
         status = tv("", 22f, 0xFF4ADE80.toInt()).also { root.addView(it) }
         onBtn = Button(this).apply { text = "Turn ON"; setOnClickListener { confirmOn() } }
-        offBtn = Button(this).apply { text = "Turn OFF"; setOnClickListener { showUnlock() } }
-        val lock = Button(this).apply {
-            text = "Lock it down (Always-on VPN)"
-            setOnClickListener {
-                Unlock.grant(this@MainActivity, 90_000) // short window so you can open VPN settings
-                startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
-            }
-        }
-        root.addView(onBtn); root.addView(offBtn); root.addView(lock)
+        offBtn = Button(this).apply { text = "Turn OFF"; setOnClickListener { showUnlock { stopShield() } } }
+        lockBtn = Button(this).apply { setOnClickListener { onLockClick() } }
+        root.addView(onBtn); root.addView(offBtn); root.addView(lockBtn)
         root.addView(tv("Tip: in VPN settings tap the gear next to MAAR Shield and enable " +
             "\"Always-on VPN\" and \"Block connections without VPN\".", 13f, 0xFF8888A8.toInt()))
         setContentView(root)
     }
 
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume()
+        // make sure the service is running so it can report the Always-on state
+        if (Unlock.enabled(this) && VpnService.prepare(this) == null)
+            startService(Intent(this, BlockerVpnService::class.java))
+        refresh()
+        lockBtn.postDelayed({ refresh() }, 700)
+    }
+
+    private fun onLockClick() {
+        if (!Unlock.enabled(this)) {
+            Toast.makeText(this, "Tap Turn ON first", Toast.LENGTH_SHORT).show()
+        } else if (BlockerVpnService.locked()) {
+            showUnlock {
+                Unlock.grantUnlock(this, 90_000)
+                openVpnSettings()
+            }
+        } else {
+            Unlock.grantSetup(this, 90_000) // closes early once both switches are on
+            openVpnSettings()
+        }
+    }
+
+    private fun openVpnSettings() = startActivity(Intent(Settings.ACTION_VPN_SETTINGS))
 
     private fun refresh() {
         val on = Unlock.enabled(this)
@@ -63,6 +81,11 @@ class MainActivity : Activity() {
         status.setTextColor(if (on) 0xFF4ADE80.toInt() else 0xFFF87171.toInt())
         onBtn.isEnabled = !on
         offBtn.isEnabled = on
+        lockBtn.text = when {
+            BlockerVpnService.locked() -> "Lock it down: ON ✓"
+            BlockerVpnService.alwaysOn() -> "Lock it down: also turn on Block connections"
+            else -> "Lock it down: OFF (Always-on VPN)"
+        }
     }
 
     private fun confirmOn() {
@@ -109,7 +132,7 @@ class MainActivity : Activity() {
         refresh()
     }
 
-    private fun showUnlock() {
+    private fun showUnlock(onSuccess: () -> Unit) {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 0, 48, 0) }
         val boxes = (1..Unlock.TOTAL).map { n ->
             EditText(this).apply {
@@ -119,7 +142,7 @@ class MainActivity : Activity() {
             }.also { list.addView(it) }
         }
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Turn off: enter all 5 passwords")
+            .setTitle("Enter all 5 passwords")
             .setMessage("To get them, message $phoneDisplay on WhatsApp.")
             .setView(ScrollView(this).apply { addView(list) })
             .setNeutralButton("Open WhatsApp") { _, _ ->
@@ -127,8 +150,8 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Submit") { _, _ ->
-                if (Unlock.check(boxes.map { it.text.toString() })) stopShield()
-                else { Toast.makeText(this, "All 5 passwords must be correct", Toast.LENGTH_SHORT).show(); showUnlock() }
+                if (Unlock.check(boxes.map { it.text.toString() })) onSuccess()
+                else { Toast.makeText(this, "All 5 passwords must be correct", Toast.LENGTH_SHORT).show(); showUnlock(onSuccess) }
             }.show()
     }
 
@@ -138,5 +161,7 @@ class MainActivity : Activity() {
         try { (getSystemService(DEVICE_POLICY_SERVICE) as DevicePolicyManager).removeActiveAdmin(adminName()) } catch (_: Exception) {}
         Toast.makeText(this, "Protection turned off. App can now be uninstalled.", Toast.LENGTH_LONG).show()
         refresh()
+        // Android keeps Always-on until it is switched off in Settings
+        if (BlockerVpnService.alwaysOn()) openVpnSettings()
     }
 }

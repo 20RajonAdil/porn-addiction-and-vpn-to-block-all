@@ -11,7 +11,18 @@ import java.net.InetAddress
 import java.util.concurrent.Executors
 
 class BlockerVpnService : VpnService() {
-    companion object { const val ACTION_STOP = "com.maar.shield.STOP" }
+    companion object {
+        const val ACTION_STOP = "com.maar.shield.STOP"
+        @Volatile private var instance: BlockerVpnService? = null
+
+        /** Android 10+ can report these; older versions always read false. */
+        fun alwaysOn() = android.os.Build.VERSION.SDK_INT >= 29 && instance?.isAlwaysOn == true
+        /** Locked = "Always-on VPN" AND "Block connections without VPN" are both on. */
+        fun locked() = android.os.Build.VERSION.SDK_INT >= 29 &&
+            instance?.let { it.isAlwaysOn && it.isLockdownEnabled } == true
+    }
+
+    override fun onCreate() { super.onCreate(); instance = this }
 
     private var tun: ParcelFileDescriptor? = null
     @Volatile private var running = false
@@ -46,7 +57,7 @@ class BlockerVpnService : VpnService() {
     }
 
     override fun onRevoke() { stopVpn(); super.onRevoke() }
-    override fun onDestroy() { stopVpn(); super.onDestroy() }
+    override fun onDestroy() { instance = null; stopVpn(); super.onDestroy() }
 
     private fun loop(fd: ParcelFileDescriptor) {
         val input = FileInputStream(fd.fileDescriptor)
