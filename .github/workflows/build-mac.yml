@@ -25,8 +25,12 @@ jobs:
           mkdir -p dmgroot
           cp -R "mac/MAARShield.app" dmgroot/
           ln -s /Applications dmgroot/Applications
-          hdiutil create -volname "MAAR Shield" -srcfolder dmgroot -ov -format UDZO dist/MAARShield.dmg || \
-          (mkdir -p dist && hdiutil create -volname "MAAR Shield" -srcfolder dmgroot -ov -format UDZO dist/MAARShield.dmg)
+          mkdir -p dist
+          hdiutil create -volname "MAAR Shield" -srcfolder dmgroot -ov -format UDZO dist/MAARShield.dmg
+
+      # Before the commit step, so the DMG is downloadable even if saving it to the repo fails
+      - uses: actions/upload-artifact@v4
+        with: { name: MAARShield-mac, path: dist/ }
 
       - name: Commit DMG into repo
         run: |
@@ -36,7 +40,4 @@ jobs:
           git config user.name "github-actions"
           git config user.email "actions@github.com"
           git add dmg
-          git diff --cached --quiet || (git commit -m "Update macOS DMG [skip ci]" && git push origin HEAD:main)
-
-      - uses: actions/upload-artifact@v4
-        with: { name: MAARShield-mac, path: dist/ }
+          git diff --cached --quiet || (git commit -m "Update macOS DMG [skip ci]" && git pull --rebase origin main && git push origin HEAD:main)
