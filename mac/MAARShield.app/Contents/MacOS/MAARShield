@@ -139,7 +139,7 @@ REMOVE
 
 turn_on() {
   dialog "As soon as this is on, it sets this Mac's DNS to a filtered resolver that blocks pornography and 18+ sites, blocks VPN websites and closes VPN apps.\\n\\nTo turn it off you'll need all 5 passwords from $PHONE_DISPLAY on WhatsApp.\\n\\nNote: this only covers apps using the system DNS. A browser or app with its own private DNS or VPN can still bypass it — see the README for options that close that gap." "\"Cancel\", \"I understand, turn ON\"" "I understand, turn ON"
-  install_guard
+  install_guard || return 1
   echo on > "$FLAG"
   note "Protection is ON."
 }
@@ -154,7 +154,7 @@ turn_off() {
     h=$(printf '%s' "${SALT}$(echo "${answers[$i]}" | tr '[:lower:]' '[:upper:]' | xargs)" | shasum -a 256 | cut -d' ' -f1)
     [ "$h" = "${HASHES[$i]}" ] || { note "That wasn't all 5 correct passwords."; return; }
   done
-  remove_guard
+  remove_guard || return 1
   rm -f "$FLAG"
   note "Protection turned off."
 }
