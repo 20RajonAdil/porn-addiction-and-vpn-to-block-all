@@ -86,6 +86,10 @@ class GuardService : AccessibilityService() {
         if (watched.none { p.contains(it) }) return
         val root = rootInActiveWindow ?: return
         if (!has(root, "MAAR Shield", 0)) return
+        // Let updates through. Android only accepts one signed with the same key and no older version.
+        if (p.contains("packageinstaller") &&
+            listOf("uninstall", "delete", "remove").none { has(root, it, 0) } &&
+            listOf("install", "updat").any { has(root, it, 0) }) return
         // "Lock it down" grace only opens VPN screens, never uninstall / admin / guard screens
         // Setup access ends the moment both switches are on; after that only the passwords open it
         val now = System.currentTimeMillis()
