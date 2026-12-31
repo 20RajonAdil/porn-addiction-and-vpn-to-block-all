@@ -25,6 +25,7 @@ note() { osascript -e "display dialog \"$1\" with title \"MAAR Shield\" buttons 
 
 DAEMON="/Library/LaunchDaemons/$AGENT_LABEL.plist"
 ROOT_DIR="/Library/Application Support/MAARShield"
+TABS_PLIST="/Library/LaunchAgents/$AGENT_LABEL.tabs.plist"
 
 # Runs one script as administrator (one password prompt)
 as_admin() { osascript -e "do shell script \"/bin/bash '$1'\" with administrator privileges with prompt \"MAAR Shield needs your Mac password.\""; }
@@ -37,7 +38,8 @@ install_guard() {
 networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' | while read -r s; do
   [ "$(networksetup -getdnsservers "$s" | tr '\n' ' ')" = "1.1.1.3 1.0.0.3 " ] || networksetup -setdnsservers "$s" 1.1.1.3 1.0.0.3
 done
-if ! grep -q "# MAARShield begin" /etc/hosts; then
+if ! grep -q "planet-vpn.en.softonic.com" /etc/hosts; then
+  sed -i '' '/# MAARShield begin/,/# MAARShield end/d' /etc/hosts
   {
     echo ""
     echo "# MAARShield begin"
@@ -46,6 +48,7 @@ if ! grep -q "# MAARShield begin" /etc/hosts; then
       urban-vpn.com torproject.org; do
       echo "0.0.0.0 $d"; echo "0.0.0.0 www.$d"
     done
+    echo "0.0.0.0 planet-vpn.en.softonic.com"
     echo "# MAARShield end"
   } >> /etc/hosts
   dscacheutil -flushcache
@@ -54,6 +57,37 @@ fi
 ps -axo pid=,comm= | grep -iE '/Applications/[^/]*(vpn|psiphon|windscribe|tunnelbear|surfshark|mullvad|cloudflare warp|tor browser)[^/]*\.app/' | while read -r pid _; do kill "$pid"; done
 exit 0
 GUARD
+  # Runs as the logged-in user: any browser tab with "vpn" in its address is blanked
+  cat > "$t/tabs.sh" <<'TABS'
+#!/bin/bash
+while true; do
+  for app in "Safari" "Google Chrome" "Microsoft Edge" "Brave Browser"; do
+    pgrep -xq "$app" || continue
+    osascript >/dev/null 2>&1 <<OSA
+tell application "$app"
+  repeat with w in windows
+    repeat with t in tabs of w
+      try
+        if (URL of t as text) contains "vpn" then set URL of t to "about:blank"
+      end try
+    end repeat
+  end repeat
+end tell
+OSA
+  done
+  sleep 2
+done
+TABS
+  cat > "$t/tabs.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$AGENT_LABEL.tabs</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$ROOT_DIR/tabs.sh</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+</dict></plist>
+PLIST
   cat > "$t/daemon.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -69,6 +103,11 @@ set -e
 mkdir -p "$ROOT_DIR"
 cp "$t/guard.sh" "$ROOT_DIR/guard.sh"
 cp "$t/daemon.plist" "$DAEMON"
+cp "$t/tabs.sh" "$ROOT_DIR/tabs.sh"
+cp "$t/tabs.plist" "$TABS_PLIST"
+chown root:wheel "$TABS_PLIST"
+chmod 644 "$TABS_PLIST"
+chmod 755 "$ROOT_DIR/tabs.sh"
 chown -R root:wheel "$ROOT_DIR" "$DAEMON"
 chmod 755 "$ROOT_DIR/guard.sh"
 chmod 644 "$DAEMON"
@@ -78,21 +117,24 @@ INSTALL
   # remove the old per-user job that kept asking for the password
   launchctl unload "$AGENT_PLIST" 2>/dev/null || true
   rm -f "$AGENT_PLIST"
-  as_admin "$t/install.sh"
+  as_admin "$t/install.sh" || return 1
+  launchctl unload "$TABS_PLIST" 2>/dev/null || true
+  launchctl load -w "$TABS_PLIST"
 }
 
 remove_guard() {
   local t; t="$(mktemp -d)"
   cat > "$t/remove.sh" <<REMOVE
 launchctl unload -w "$DAEMON" 2>/dev/null || true
-rm -rf "$DAEMON" "$ROOT_DIR"
+rm -rf "$DAEMON" "$TABS_PLIST" "$ROOT_DIR"
 sed -i '' '/# MAARShield begin/,/# MAARShield end/d' /etc/hosts
 networksetup -listallnetworkservices | tail -n +2 | sed 's/^\*//' | while read -r s; do networksetup -setdnsservers "\$s" empty; done
 dscacheutil -flushcache
 REMOVE
   launchctl unload "$AGENT_PLIST" 2>/dev/null || true
   rm -f "$AGENT_PLIST"
-  as_admin "$t/remove.sh"
+  as_admin "$t/remove.sh" || return 1
+  launchctl unload "$TABS_PLIST" 2>/dev/null || true
 }
 
 turn_on() {
@@ -121,7 +163,7 @@ turn_off() {
 [ "$1" = "--reassert" ] && exit 0
 
 # protection was turned on by the older version: move it to the new background job
-if [ -f "$FLAG" ] && [ ! -f "$DAEMON" ]; then install_guard; fi
+if [ -f "$FLAG" ] && { [ ! -f "$DAEMON" ] || [ ! -f "$TABS_PLIST" ]; }; then install_guard; fi
 
 if [ -f "$FLAG" ]; then
   choice=$(dialog "Protection is ON." "\"Open WhatsApp\", \"Turn OFF\"" "Turn OFF" 2>/dev/null || true)
